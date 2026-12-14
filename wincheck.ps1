@@ -1771,6 +1771,9 @@ function DpNeed($what, $own) { if ($own -and $own -ne $env:USERNAME) { Need $wha
 # Prints nothing when the file holds no saved password (the caller then names the file as before). A file is read once
 # (the table keeps 1 for a file that was read and 2 for a file whose secrets were printed: section 9 does not name that one again)
 $script:Looted = @{}
+# files whose password lines a section before section 10 already printed: section 10 keeps their raw lines, but in the lists file,
+# so that the 12 lines it shows go to files nothing has reported yet
+$script:Told = @{}
 function LootFile($p, $own) {
   $k = "$p".ToLower(); if ($script:Looted.ContainsKey($k)) { return }; $script:Looted[$k] = 1
   if (-not $Full) { return }
@@ -1900,6 +1903,12 @@ if ($null -ne $sev) {
   $sl = @($sl | Select-Object -Unique)
   if ($sl.Count) { Mid "Security event log (4688), command lines with a secret ($($sl.Count)):"; Ind (Cap $sl 10) }
   elseif ("$cmdaud" -ne '1') { Det 'the Security log is readable for this shell; 4688 holds no command line (ProcessCreationIncludeCmdLine_Enabled is not 1)' }
+  # the read stops at the newest 3000 process events: on a busy host that is a short time, so the report says how far back it went
+  # and gives the command for the older ones
+  if ("$cmdaud" -eq '1' -and $sev.Count -ge 3000) {
+    $ot = ''; try { $ot = $sev[-1].TimeCreated.ToString('yyyy-MM-dd HH:mm') } catch { }
+    Inf ("4688: read the newest 3000 process events, back to $ot. Older ones: " + 'wevtutil qe Security /q:"*[System[(EventID=4688)]]" /f:text /rd:true /c:30000 | findstr /i /c:"pass" /c:"pwd" /c:" /rp " /c:" -p " /c:"secret"')
+  }
 } elseif ("$cmdaud" -eq '1' -and $serr -notmatch '(?i)no events were found') { Inf 'process command lines are logged (4688, ProcessCreationIncludeCmdLine_Enabled 1) and this shell may not read the Security log: an admin or a member of Event Log Readers reads them with wevtutil qe Security /q:"*[System[(EventID=4688)]]" /f:text /rd:true /c:200' }
 # who logs on to this host and from where (4624: type 2 at the console, 10 over RDP, 3 over the network), and which account was used
 # with typed credentials (4648). Accounts for the user list, and the hosts an admin comes from. Read only when the Security log opens
@@ -2537,7 +2546,7 @@ foreach ($c in @($cand | Sort-Object)) {
     # also a line of a Cisco config (enable secret 5 ..., username x secret 5 ...) and the machineKey of an ASP.NET site (it signs the ViewState)
     $ls = @(Sel $p '(?i)(pass|pwd|secret|token|api_?key|connectionstring)[a-z_]*["'' ]*(=>|[:=,])|^\s*(enable|username\s+\S+)\s.*(secret|password)\s+\d\s+\S+|<machineKey\s[^>]*Key="[0-9A-Fa-f]{16,}' | Select-Object -First 6 | ForEach-Object { Cut $_.Line.Trim() 160 })
     if ($other) { Hi 'Password in a config file' "$p (owner $own)" } else { Mid "$p" }
-    if ($ls.Count) { Ind $ls }
+    if ($ls.Count) { Ind $ls; $script:Told[$p.ToLower()] = 1 }
   }
   elseif ($k -match '^1') { Mid "$p  ($($f.Length) bytes)" }
   else { Mid "$p  ($($f.Length) bytes, $($f.LastWriteTime.ToString('yyyy-MM-dd')))" }
@@ -2640,7 +2649,9 @@ foreach ($p in $files) {
   $an = AdmNear $p $hits
   if ($an) { Hi 'Password next to an admin account' "password next to the local admin account $($an[0]) in ${p}:$($an[1]): try it, nxc smb <this host> -u $($an[0]) -p '<password>' --local-auth (Pwn3d! = admin), or RDP / evil-winrm with it" }
   # 3 lines of a file and 12 lines in all are shown: the rest is in the lists file
-  $hi = 0; foreach ($h in $hits) { $nl++; $hi++; $t = "${p}:$($h.LineNumber): $(Cut $h.Line.Trim() 170)"; if ($hi -le 3 -and $ns -lt 12) { $ns++; Ind $t } else { DInd $t } }
+  # a file whose lines section 8 opened or section 9 printed keeps its raw lines in the lists file: the 12 shown lines belong to files nothing has named yet
+  $old = ($script:Looted[$p.ToLower()] -eq 2) -or $script:Told.ContainsKey($p.ToLower())
+  $hi = 0; foreach ($h in $hits) { $nl++; $hi++; $t = "${p}:$($h.LineNumber): $(Cut $h.Line.Trim() 170)"; if (-not $old -and $hi -le 3 -and $ns -lt 12) { $ns++; Ind $t } else { DInd $t } }
 }
 if ($nl -eq 0) { Det "none in $nf files" } elseif ($nl -gt $ns) { Inf "$($nl - $ns) more password lines: in the lists file" }
 if ($dord.Count) { Mid "$($dord.Count) domain account names in scripts and configs: $((Cap $dord 10) -join ', '). Put them in users.txt; a password in the same file is the first one to try for that account" }
