@@ -64,19 +64,78 @@ Besides reads, `lincheck.sh` runs the probes that linPEAS and LinEnum-ng also ru
 | Acting checks | none beyond the probes listed above | some (bug probes, mount tests, DB logins) |
 | Coverage | host privilege escalation, AD reads from a domain member | wider: cloud, containers, browsers, many products |
 
-Lab numbers (my own VMs with planted weaknesses, low-privilege user, one run each):
+### What gets detected
 
-| Lab | Tool | Marked as a route | Shown only | Missed | Wrong marks | Time |
-|---|---|---|---|---|---|---|
-| Windows Server 2012 R2, 55 weaknesses, 7 decoys | wincheck | 35 | 20 | 0 | 0 | about 100 s |
-| | winPEAS.ps1 | 9 | 16 | 30 | 1 | stopped after 180 s |
-| Ubuntu 24.04, 21 weaknesses, 4 decoys | lincheck | 17 | 4 | 0 | 0 | about 40 s |
-| | linPEAS `-a` | 6 | 15 | 0 | 4 | 708 s |
+`marked` = flagged as a route to try (`[VULN]`, `[!!]`, or a PEASS line highlighted as a finding).
+`shown` = the fact is somewhere in the output, you have to connect it yourself. `no` = not in the output.
 
-"Shown only" means the fact is in the output but not marked as a route. winPEAS was cut at 3 minutes while it was
-still searching files, so part of its misses come from that. The wincheck counts are from an earlier build; the time is
-that of the current one. These are small labs built by the author of the scripts: treat the numbers as an indication,
-not a benchmark. The tools complement each other: run wincheck or lincheck first, then PEASS.
+Windows:
+
+| Technique | wincheck | winPEAS.ps1 |
+|---|---|---|
+| Writable service binary, unquoted service path with a writable folder | marked | marked |
+| Service DACL lets you change the config | marked | shown |
+| Service registry key writable, or create-subkey only (Performance DLL) | marked | shown |
+| Service `FailureCommand` program writable | marked | shown |
+| Disabled service that you may reconfigure, trigger-start service with a writable binary | marked | shown / marked |
+| SYSTEM task whose script you can write, task itself not readable | marked | no |
+| SYSTEM task with a COM handler, class DLL writable | marked | no |
+| `Run` program writable / `RunOnceEx` program writable | marked | marked / no |
+| Writable folder in the system PATH, with the missing DLL names that fit the build | marked | shown |
+| AlwaysInstallElevated | marked | marked |
+| Winlogon `DefaultPassword` | marked | no |
+| `Unattend.xml` password (base64 decoded), `sysprep.inf` password | marked | shown / no |
+| GPP `cpassword` | marked | shown |
+| McAfee `SiteList.xml`, cloud credential files of another user | marked | marked |
+| TightVNC password in the registry, WinSCP stored password | marked | no |
+| PuTTY session with a proxy password | marked | shown |
+| Openfire embedded database | marked | no |
+| KeePass `.kdbx`, `id_rsa`, `.rdp`, PSCredential Clixml of another user | marked | no |
+| Readable copies of the SAM / SYSTEM hives | marked | no |
+| Admin password in a program `.config`, machine `web.config`, IIS log query string | marked | no |
+| Writable web root served by another account | marked | no |
+| Password in the Recycle Bin, saved `cmdkey` credential, transcript folder | shown | shown |
+| PowerShell history of another user, `RunMRU` line, alternate data stream, password in a registry value | shown | no |
+| Port bound to 127.0.0.1 by SYSTEM, static route to another network | shown | shown |
+
+Also in wincheck: token privileges with the matching technique, UAC level, Service Control Manager DACL, JEA role
+files, Point and Print, SecureString files, a local SQL Server (sysadmin, impersonation, linked servers), a debug
+port on localhost, and from a domain member over LDAP: Kerberoast and AS-REP accounts, delegation, passwords in
+attributes, object rights of the account, DCSync rights, gMSA readers, writable GPOs and logon scripts, AD CS
+templates (ESC1 to ESC4).
+
+Linux:
+
+| Technique | lincheck | linPEAS `-a` |
+|---|---|---|
+| sudo rule on a GTFOBins binary | marked | shown |
+| sudo keeps `LD_PRELOAD` | marked | marked |
+| SUID GTFOBins binary | marked | marked |
+| Custom SUID binary that calls a command without a path (static binary too) | marked | shown |
+| SUID binary with a RUNPATH into a writable folder | marked | shown |
+| Capability `cap_setuid` on an interpreter | marked | marked |
+| Root cron job runs a script you can write | marked | shown |
+| Root cron job with a `tar` wildcard in a writable folder (payload named) | marked | shown |
+| `/etc/crontab` PATH holds a writable folder | marked | marked |
+| Writable folder above a script of a root timer or unit | marked | shown |
+| Root Python script that imports from a writable folder | marked | shown |
+| Writable `/etc/passwd` | marked | marked |
+| NFS export with `no_root_squash` | marked | marked |
+| Password on the command line of a root cron job or process | marked | shown |
+| Readable private key of another account, root key in a backup folder | marked | shown |
+| Password in git history (a removed line counts) | marked | shown |
+| Password in `.env` or `config.php` (paired with the account the file names) | shown | shown |
+| doas rule when the config is not readable | shown | shown |
+| Root web application on 127.0.0.1 (page title printed) | shown | shown |
+
+Also in lincheck: capability bits decoded without `capsh`, systemd units, sockets, D-Bus and polkit, Python `.pth`
+and `__pycache__` hijack, writable `php.ini`, container and group routes (docker, lxd, disk), `core_pattern`,
+restricted shells, and one list of every password candidate with its source.
+
+Source of both tables: one run of each tool as a low-privilege user on hosts where these weaknesses were planted.
+linPEAS ran to the end. winPEAS.ps1 was stopped after 3 minutes, during its file search, and `winPEASx64.exe`
+covers more than the `.ps1`: read `no` as "not in that run". PEASS covers much more ground overall;
+run wincheck or lincheck first, then PEASS.
 
 ## Running PEASS next to it
 
