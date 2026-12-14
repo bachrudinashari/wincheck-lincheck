@@ -66,34 +66,34 @@ Besides reads, `lincheck.sh` runs the probes that linPEAS and LinEnum-ng also ru
 
 ### What gets detected
 
-`marked` = flagged as a route to try (`[VULN]`, `[!!]`, or a PEASS line highlighted as a finding).
-`shown` = the fact is somewhere in the output, you have to connect it yourself. `no` = not in the output.
+`yes` = flagged as a route to try (`[VULN]`, `[!!]`, or a PEASS line highlighted as a finding).
+`shown` = the fact is somewhere in the output, but not flagged: you have to connect it yourself. `no` = not in the output.
 
 Windows:
 
 | Technique | wincheck | winPEAS.ps1 |
 |---|---|---|
-| Writable service binary, unquoted service path with a writable folder | marked | marked |
-| Service DACL lets you change the config | marked | shown |
-| Service registry key writable, or create-subkey only (Performance DLL) | marked | shown |
-| Service `FailureCommand` program writable | marked | shown |
-| Disabled service that you may reconfigure, trigger-start service with a writable binary | marked | shown / marked |
-| SYSTEM task whose script you can write, task itself not readable | marked | no |
-| SYSTEM task with a COM handler, class DLL writable | marked | no |
-| `Run` program writable / `RunOnceEx` program writable | marked | marked / no |
-| Writable folder in the system PATH, with the missing DLL names that fit the build | marked | shown |
-| AlwaysInstallElevated | marked | marked |
-| Winlogon `DefaultPassword` | marked | no |
-| `Unattend.xml` password (base64 decoded), `sysprep.inf` password | marked | shown / no |
-| GPP `cpassword` | marked | shown |
-| McAfee `SiteList.xml`, cloud credential files of another user | marked | marked |
-| TightVNC password in the registry, WinSCP stored password | marked | no |
-| PuTTY session with a proxy password | marked | shown |
-| Openfire embedded database | marked | no |
-| KeePass `.kdbx`, `id_rsa`, `.rdp`, PSCredential Clixml of another user | marked | no |
-| Readable copies of the SAM / SYSTEM hives | marked | no |
-| Admin password in a program `.config`, machine `web.config`, IIS log query string | marked | no |
-| Writable web root served by another account | marked | no |
+| Writable service binary, unquoted service path with a writable folder | yes | yes |
+| Service DACL lets you change the config | yes | shown |
+| Service registry key writable, or create-subkey only (Performance DLL) | yes | shown |
+| Service `FailureCommand` program writable | yes | shown |
+| Disabled service that you may reconfigure, trigger-start service with a writable binary | yes | shown / yes |
+| SYSTEM task whose script you can write, task itself not readable | yes | no |
+| SYSTEM task with a COM handler, class DLL writable | yes | no |
+| `Run` program writable / `RunOnceEx` program writable | yes | yes / no |
+| Writable folder in the system PATH, with the missing DLL names that fit the build | yes | shown |
+| AlwaysInstallElevated | yes | yes |
+| Winlogon `DefaultPassword` | yes | no |
+| `Unattend.xml` password (base64 decoded), `sysprep.inf` password | yes | shown / no |
+| GPP `cpassword` | yes | shown |
+| McAfee `SiteList.xml`, cloud credential files of another user | yes | yes |
+| TightVNC password in the registry, WinSCP stored password | yes | no |
+| PuTTY session with a proxy password | yes | shown |
+| Openfire embedded database | yes | no |
+| KeePass `.kdbx`, `id_rsa`, `.rdp`, PSCredential Clixml of another user | yes | no |
+| Readable copies of the SAM / SYSTEM hives | yes | no |
+| Admin password in a program `.config`, machine `web.config`, IIS log query string | yes | no |
+| Writable web root served by another account | yes | no |
 | Password in the Recycle Bin, saved `cmdkey` credential, transcript folder | shown | shown |
 | PowerShell history of another user, `RunMRU` line, alternate data stream, password in a registry value | shown | no |
 | Port bound to 127.0.0.1 by SYSTEM, static route to another network | shown | shown |
@@ -108,22 +108,22 @@ Linux:
 
 | Technique | lincheck | linPEAS `-a` |
 |---|---|---|
-| sudo rule on a GTFOBins binary | marked | shown |
-| sudo keeps `LD_PRELOAD` | marked | marked |
-| SUID GTFOBins binary | marked | marked |
-| Custom SUID binary that calls a command without a path (static binary too) | marked | shown |
-| SUID binary with a RUNPATH into a writable folder | marked | shown |
-| Capability `cap_setuid` on an interpreter | marked | marked |
-| Root cron job runs a script you can write | marked | shown |
-| Root cron job with a `tar` wildcard in a writable folder (payload named) | marked | shown |
-| `/etc/crontab` PATH holds a writable folder | marked | marked |
-| Writable folder above a script of a root timer or unit | marked | shown |
-| Root Python script that imports from a writable folder | marked | shown |
-| Writable `/etc/passwd` | marked | marked |
-| NFS export with `no_root_squash` | marked | marked |
-| Password on the command line of a root cron job or process | marked | shown |
-| Readable private key of another account, root key in a backup folder | marked | shown |
-| Password in git history (a removed line counts) | marked | shown |
+| sudo rule on a GTFOBins binary | yes | shown |
+| sudo keeps `LD_PRELOAD` | yes | yes |
+| SUID GTFOBins binary | yes | yes |
+| Custom SUID binary that calls a command without a path (static binary too) | yes | shown |
+| SUID binary with a RUNPATH into a writable folder | yes | shown |
+| Capability `cap_setuid` on an interpreter | yes | yes |
+| Root cron job runs a script you can write | yes | shown |
+| Root cron job with a `tar` wildcard in a writable folder (payload named) | yes | shown |
+| `/etc/crontab` PATH holds a writable folder | yes | yes |
+| Writable folder above a script of a root timer or unit | yes | shown |
+| Root Python script that imports from a writable folder | yes | shown |
+| Writable `/etc/passwd` | yes | yes |
+| NFS export with `no_root_squash` | yes | yes |
+| Password on the command line of a root cron job or process | yes | shown |
+| Readable private key of another account, root key in a backup folder | yes | shown |
+| Password in git history (a removed line counts) | yes | shown |
 | Password in `.env` or `config.php` (paired with the account the file names) | shown | shown |
 | doas rule when the config is not readable | shown | shown |
 | Root web application on 127.0.0.1 (page title printed) | shown | shown |
