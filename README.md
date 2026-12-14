@@ -9,6 +9,7 @@ Two single-file scripts for local privilege escalation triage, written for OSCP 
 
 **Enumeration only.** The scripts read the host and print what they find, with the command you could try next.
 They exploit nothing, change nothing on the host, and never try a password, hash or key they found.
+`wincheck.ps1` also opens the passwords that programs saved for the account it runs as, and prints them (see below).
 
 ## Usage
 
@@ -24,7 +25,7 @@ Linux:
 sh lincheck.sh
 ```
 
-No flags. The plain run does every check. Triage takes about 100 seconds on Windows and about 30 seconds on Linux,
+No flags. The plain run does every check. Triage takes about 2 minutes on Windows and about 30 seconds on Linux,
 then a 70 second watch for processes that start and files that change.
 
 ## Reading the output
@@ -36,6 +37,7 @@ then a 70 second watch for processes that start and files that change.
 | `[k]` | version in a vulnerable range, patch level unknown: last resort |
 
 Read the numbered summary at the end first. The screen and the report file hold the findings only.
+Under the summary, wincheck lists every saved secret it found and did not open, each with the one way that opens it.
 Every long list (services, ports, folders, more password lines) goes to a second file, `*-lists.txt`.
 
 ## What it does and what it never does
@@ -46,12 +48,33 @@ Every long list (services, ports, folders, more password lines) goes to a second
 | asks LDAP with the identity of the shell (domain member) | changes a service, task, account, group or file mode |
 | prints the command for the next step | runs that command |
 | lists every password candidate with its source | tries a password, hash or key it found |
+| opens saved passwords of the account it runs as (wincheck) | reads LSASS, SAM or LSA secrets, or the DPAPI keys of another user |
 | names GTFOBins binaries in sudo rules, SUID files, capabilities | runs a command through a sudo rule, SUID file, doas or pkexec |
 
 Besides reads, `lincheck.sh` runs the probes that linPEAS and LinEnum-ng also run in a plain run: `sudo -n -l`,
 `sudoedit -n -s /` and `sudo -n -R woot woot` (no payload), one MySQL login as `root` and one PostgreSQL login as
 `postgres` (no password, then the vendor default, followed by `select 1`), and `sg <group> -c id`.
 `wincheck.ps1` logs in to a local SQL Server with the token of the shell and runs `SELECT` on system views only.
+
+## Saved passwords that wincheck opens
+
+Run it again in every new shell: each account opens its own saved passwords. What is printed in clear:
+
+| Source | How it is opened |
+|---|---|
+| Chrome, Edge, Brave, Opera, Vivaldi saved logins | profile key through DPAPI of the account, then AES-GCM |
+| Credential Manager, generic credentials | `CredEnumerateW`, as any program of that user may |
+| `.rdp` files, RDCMan `.rdg`, DPAPI values in config files | DPAPI of the account |
+| mRemoteNG `confCons.xml` | the default master password |
+| WinSCP (registry and `WinSCP.ini`), FileZilla, CoreFTP, HeidiSQL, DBeaver, VNC | the fixed key or encoding of the vendor |
+| Outlook mail accounts | DPAPI of the account |
+| Pidgin, Maven and similar client files in the own profile | clear text in the file |
+| Wi-Fi keys, IIS app pool and virtual directory accounts | `netsh` and `appcmd`, from an admin shell only |
+
+What stays closed, and is listed with the way to open it: secrets of another user, domain passwords in Credential
+Manager, browser logins bound to the browser program (prefix `v20`), Firefox, a custom master password, KeePass
+databases, and everything in a ConstrainedLanguage shell or a network logon where DPAPI is not available.
+SAM, LSA secrets and LSASS are never read: the report prints the command and you run it.
 
 ## Compared with winPEAS and linPEAS
 
@@ -60,7 +83,7 @@ Besides reads, `lincheck.sh` runs the probes that linPEAS and LinEnum-ng also ru
 | Goal | short first pass: what to try now | complete dump of everything readable |
 | Screen output | findings only, about 100 to 200 lines | thousands of lines, colour coded |
 | A finding | tagged, typed, with the next command | highlighted line, you connect the dots |
-| Passwords | found ones are listed with their source, none is tried | linPEAS `-a` tries `su` with common passwords |
+| Passwords | found ones are listed with their source, saved ones of the own account are opened (wincheck), none is tried | linPEAS `-a` tries `su` with common passwords |
 | Acting checks | none beyond the probes listed above | some (bug probes, mount tests, DB logins) |
 | Coverage | host privilege escalation, AD reads from a domain member | wider: cloud, containers, browsers, many products |
 
@@ -87,7 +110,7 @@ Windows:
 | `Unattend.xml` password (base64 decoded), `sysprep.inf` password | yes | shown / no |
 | GPP `cpassword` | yes | shown |
 | McAfee `SiteList.xml`, cloud credential files of another user | yes | yes |
-| TightVNC password in the registry, WinSCP stored password | yes | no |
+| TightVNC password in the registry, WinSCP stored password (both decoded) | yes | no |
 | PuTTY session with a proxy password | yes | shown |
 | Openfire embedded database | yes | no |
 | KeePass `.kdbx`, `id_rsa`, `.rdp`, PSCredential Clixml of another user | yes | no |
@@ -144,6 +167,7 @@ Nothing from PEASS is included in this repository.
 ## OSCP exam
 
 Built to stay inside the published exam rules as I read them: enumeration, no exploitation by the tool, no restricted tool is started.
+Opening the saved passwords of the account the shell already runs as is a read with the keys of that account; no other account or host is touched.
 This is my reading, not an approval from OffSec. Read the current exam guide yourself before you rely on any tool.
 
 Use only on machines you are allowed to test.
