@@ -132,10 +132,7 @@ Also in lincheck: capability bits decoded without `capsh`, systemd units, socket
 and `__pycache__` hijack, writable `php.ini`, container and group routes (docker, lxd, disk), `core_pattern`,
 restricted shells, and one list of every password candidate with its source.
 
-Source of both tables: one run of each tool as a low-privilege user on hosts where these weaknesses were planted.
-linPEAS ran to the end. winPEAS.ps1 was stopped after 3 minutes, during its file search, and `winPEASx64.exe`
-covers more than the `.ps1`: read `no` as "not in that run". PEASS covers much more ground overall;
-run wincheck or lincheck first, then PEASS.
+From one run of each tool as a low-privilege user. winPEAS.ps1 was stopped after 3 minutes, so `no` means "not in that run".
 
 ## Running PEASS next to it
 
